@@ -1,5 +1,6 @@
 /.idea
 .env
+spoon-env/
 __pycache__
 .vscode
 chat_logs/*
