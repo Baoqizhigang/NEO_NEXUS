@@ -99,14 +99,14 @@ st.markdown("""
 # =========================== 🧠 数据层 ===========================
 
 ASSET_DB = {
-    "neo": { "symbol": "NEO", "name": "Neo N3", "strategy": "Governance Voting", "apy": "12.0%", "default_wallet": "Nc6LJ79RodHzaz5BghHGChMZYRa9GqJvES", "is_active": True },
+    "neo": { "symbol": "NEO", "name": "Neo N3", "strategy": "Governance Voting", "apy": "12.0%", "default_wallet": "NhWXj9JfCsF4X6v5ahzHrRH8PQHnrfB8FT", "is_active": True },
     "eth": { "symbol": "ETH", "name": "Ethereum", "strategy": "Lido Staking", "apy": "3.8%", "default_wallet": "0x71C7656EC7ab88b098defB751B7401B5f6d8976F", "is_active": False, "mock": {"balance": "32.5 ETH", "loss": "5.42"} },
     "sol": { "symbol": "SOL", "name": "Solana", "strategy": "Jito MEV", "apy": "7.8%", "default_wallet": "HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4Y2x", "is_active": False, "mock": {"balance": "1,450 SOL", "loss": "12.85"} },
     "usdt": { "symbol": "USDT", "name": "Tether", "strategy": "Aave Lending", "apy": "4.5%", "default_wallet": "TVjsyL79RodHzaz5BghHGChMZYRa9GqJvES", "is_active": False, "mock": {"balance": "50,000 USDT", "loss": "6.16"} }
 }
 
 async def get_prices():
-    # 为了演示效果，这里可以是模拟数据，也可以接API
+    # 模拟数据 (为了Demo稳定性，也可以换成真实API)
     return {
         "neo": {"price": 4.15, "change": -2.65},
         "eth": {"price": 2751.00, "change": 1.2},
@@ -123,8 +123,6 @@ def create_dynamic_chart(price_start, change_pct, color_hex):
         prices.append(max(0.1, prices[-1] + np.random.normal(0, volatility)))
     
     prices[-1] = price_start * (1 + change_pct/100)
-    
-    # 动态 Y 轴范围
     y_min, y_max = min(prices), max(prices)
     padding = (y_max - y_min) * 0.1 
     
@@ -142,17 +140,14 @@ def create_dynamic_chart(price_start, change_pct, color_hex):
     )
     return fig
 
-# =========================== 🖥️ UI 渲染逻辑 (修复版) ===========================
+# =========================== 🖥️ UI 渲染逻辑 ===========================
 
-# 🟢 修复点：使用 st.empty() 占位符，确保内容只替换不追加
 def render_header(placeholder):
-    # 在 placeholder 内部写入内容，自动覆盖旧内容
     with placeholder.container():
         h_col1, h_col2 = st.columns([2, 1])
         with h_col1:
             st.title("🔮 NEO-NEXUS")
             st.caption(">> AI-DRIVEN YIELD OPTIMIZATION PROTOCOL")
-        
         with h_col2:
             total_val = st.session_state.total_recovered
             st.markdown(f"""
@@ -164,76 +159,134 @@ def render_header(placeholder):
             """, unsafe_allow_html=True)
         st.markdown("---")
 
+# === 替换 neo_nexus/app.py 中的 render_audit_content 函数 ===
+
 async def render_audit_content(key, asset, header_placeholder):
     st.markdown('<div class="inner-audit-panel">', unsafe_allow_html=True)
-    cols = st.columns([2, 1])
-    current_loss_val = 0.0
+    cols = st.columns([1.5, 1.5])
     
-    with cols[0]:
-        if key == "neo" and st.session_state.get("run_audit"):
-            if st.session_state.neo_result is None:
-                with st.spinner("🛰️ Graph Engine Fetching Data..."):
-                    graph = build_nexus_graph()
-                    compiled = graph.compile()
-                    result = await compiled.invoke({"user_query": f"Check {st.session_state.target_wallet}"})
-                    st.session_state.neo_result = result
-            
-            res = st.session_state.neo_result
-            if res:
-                bal = res.get("balance_data", {})
-                gov = res.get("governance_data", {})
-                opt = res.get("optimization_data") or {}
-                
-                loss_str = opt.get('daily_gas_loss', '$0.00')
-                try:
-                    current_loss_val = float(loss_str.replace('$', '').replace(' USD', '').replace(',', ''))
-                except:
-                    current_loss_val = 0.0
-
-                c1, c2, c3 = st.columns(3)
-                c1.metric("Balance", f"{bal.get('NEO', 0):,} NEO")
-                c2.metric("Voting", "INACTIVE" if not gov.get('is_voting') else "ACTIVE", delta_color="inverse")
-                c3.metric("Daily Loss", loss_str, delta="Opportunity Cost", delta_color="inverse")
-                has_risk = not gov.get('is_voting') and float(bal.get('NEO', 0)) > 0
-            else:
-                st.error("Data Error")
-                has_risk = False
-        else:
-            mock = asset['mock']
+    # 初始化变量
+    current_loss_val = 0.0
+    bal = {}
+    loss_str = "$0.00"
+    has_risk = False
+    is_neo_real = (key == "neo" and st.session_state.get("run_audit"))
+    
+    # 1. 准备数据
+    if is_neo_real:
+        if st.session_state.neo_result is None:
+            with st.spinner("🛰️ SpoonOS Graph Running: Fetching Chain Data + Tavily News + OpenAI Analysis..."):
+                graph = build_nexus_graph()
+                compiled = graph.compile()
+                result = await compiled.invoke({"user_query": f"Check {st.session_state.target_wallet}"})
+                st.session_state.neo_result = result
+        
+        res = st.session_state.neo_result
+        if res:
+            bal = res.get("balance_data", {})
+            gov = res.get("governance_data", {})
+            opt = res.get("optimization_data") or {}
+            loss_str = opt.get('daily_gas_loss', '$0.00')
             try:
-                current_loss_val = float(mock['loss'].replace('$', '').replace(' / day', ''))
-            except:
-                current_loss_val = 0.0
-            c1, c2, c3 = st.columns(3)
-            c1.metric("Balance", mock['balance'])
-            c2.metric("Status", "IDLE", delta="Unstaked", delta_color="inverse")
-            c3.metric("Daily Loss", mock['loss'], delta="Missed Yield", delta_color="inverse")
-            has_risk = True
+                current_loss_val = float(loss_str.replace('$', '').replace(' USD', '').replace(',', ''))
+            except: pass
+            # 判断是否有风险
+            has_risk = not gov.get('is_voting') and float(bal.get('NEO', 0)) > 0
+    else:
+        # Mock 数据
+        mock = asset['mock']
+        try:
+            current_loss_val = float(mock['loss'].replace('$', '').replace(' / day', ''))
+        except: pass
+        has_risk = True
+        bal = {'NEO': mock['balance']} # 简单模拟
+        loss_str = mock['loss']
 
+    # 2. 定义状态键 (用于记录是否已修复)
+    fix_state_key = f"fixed_{key}"
+    if fix_state_key not in st.session_state:
+        st.session_state[fix_state_key] = False
+
+    # ==================================================
+    # 🎯 核心修改：把左侧指标区封装成闭包函数，方便局部刷新
+    # ==================================================
+    with cols[0]:
+        st.markdown("##### 📊 ON-CHAIN AUDIT")
+        metrics_placeholder = st.empty() # 挖坑
+
+        def render_metrics(is_fixed_now=False):
+            with metrics_placeholder.container():
+                c1, c2 = st.columns(2)
+                
+                # 显示余额
+                balance_text = f"{bal.get('NEO', 0):,} NEO" if is_neo_real else asset['mock']['balance']
+                c1.metric("Balance", balance_text)
+                
+                # 🟢 动态逻辑：如果已修复，显示绿色；否则显示红色
+                if is_fixed_now or st.session_state[fix_state_key]:
+                    c2.metric("Voting Status", "OPTIMIZED", "Yield Active", delta_color="normal") # 变绿！
+                    st.metric("Daily Passive Income", "+ $14,360 USD", "Compounding Started") # 变正收益！
+                else:
+                    # 原始红色状态
+                    status_text = "INACTIVE" if is_neo_real else "IDLE"
+                    c2.metric("Voting Status", status_text, "Critical Alert", delta_color="inverse")
+                    st.metric("Daily Passive Income Loss", loss_str, "Opportunity Cost", delta_color="inverse")
+
+        # 初次渲染指标
+        render_metrics(is_fixed_now=False)
+
+    # === 右侧：AI 洞察与行动 ===
     with cols[1]:
-        if has_risk:
-            st.info(f"💡 Strategy: {asset['strategy']}")
-            # 按钮逻辑
-            if st.button(f"🛠️ FIX IT NOW ({asset['symbol']})", key=f"fix_{key}", type="primary"):
-                # 1. 累加金额
+        st.markdown("##### 🧠 AI AGENT INSIGHT")
+        
+        if is_neo_real and st.session_state.neo_result:
+            res = st.session_state.neo_result
+            ai_comment = res.get("final_report", "Analyzing...")
+            mkt = res.get("market_data", {})
+            news_sentiment = mkt.get("sentiment", "Neutral")
+            
+            # 如果修复了，改变 AI 的话术 (可选，为了更真实)
+            if st.session_state[fix_state_key]:
+                 st.success(f"🤖 **Advisor:** Great job! Your assets are now working for you. Market sentiment remains {news_sentiment}.")
+            else:
+                 st.info(f"🤖 **Advisor:** {ai_comment}")
+                 st.caption(f"🌍 **Market Sentiment (via Tavily):** {news_sentiment}")
+            
+            opt = res.get("optimization_data") or {}
+            target_node_name = opt.get("recommended_candidate", "NeoFly_Node_01")
+        else:
+            st.info(f"🤖 **Advisor:** Detected idle assets. Staking yields are currently attractive.")
+            target_node_name = "Lido_Validator_0x88"
+
+        # 按钮逻辑
+        if has_risk and not st.session_state[fix_state_key]:
+            st.write("")
+            if st.button(f"⚡ OPTIMIZE YIELD ({asset['symbol']})", key=f"fix_{key}", type="primary"):
                 st.session_state.total_recovered += current_loss_val
                 
-                # 2. 局部刷新头部 (此时 placeholder 会被新内容替换，不会重叠)
-                render_header(header_placeholder)
+                # 动画过程
+                with st.status("🤖 AGENT ACTIVATED: EXECUTING STRATEGY...", expanded=True):
+                    st.write("📡 Scanning governance committee for highest APY...")
+                    time.sleep(0.7)
+                    st.info(f"🎯 **TARGET LOCKED:** {target_node_name}\n\n"
+                            f"**Node Key:** `02ca0e27697b9c248f6f16e085fd0061e26f44da85b58ee835c110caa5ea61bf54`")
+                    time.sleep(0.8)
+                    st.write("📝 Constructing Vote Transaction...")
+                    time.sleep(0.5)
+                    st.write("🔐 Signing via Turnkey MPC (Secure Enclave)...")
+                    time.sleep(0.5)
+                    st.success("✅ Transaction Broadcasted to Mainnet!")
                 
-                # 3. 执行动画
-                with st.status("🤖 EXECUTING...", expanded=True):
-                    st.write("🧠 Constructing Intent...")
-                    time.sleep(0.3)
-                    st.write("🔐 Signing via Turnkey MPC...")
-                    time.sleep(0.3)
-                    st.success("✅ Broadcasted!")
+                # === 关键动作 ===
+                st.session_state[fix_state_key] = True # 标记为已修复
+                render_header(header_placeholder)      # 刷新顶部总金额
+                render_metrics(is_fixed_now=True)      # 🟢 瞬间刷新左侧指标变绿！
                 
                 st.balloons()
-                st.success("✅ Yield Activated!")
-    
-    st.markdown('</div>', unsafe_allow_html=True)
+                st.success(f"✅ **Yield Activated!** {asset['symbol']} is now compounding automatically.")
 
+    st.markdown('</div>', unsafe_allow_html=True)
+    
 async def render_asset_card(key, asset, price_info, header_placeholder):
     price = price_info['price']
     change = price_info['change']
@@ -256,7 +309,9 @@ async def render_asset_card(key, asset, price_info, header_placeholder):
         st.markdown(f"<div class='sub-text'>Strategy: {asset['strategy']} <span style='color:#00f3ff;margin-left:10px'>{asset['apy']} APY</span></div>", unsafe_allow_html=True)
     with c4:
         st.write("")
-        btn_text = "🔥 ACTIVATE" if key == "neo" else "🔒 AUTHORIZE"
+        # 🟢 文案升级：Plan A
+        btn_text = "🔍 AUDIT WALLET" if key == "neo" else "🔒 AUTHORIZE"
+        
         if st.button(btn_text, key=f"btn_{key}"):
             if st.session_state.active_asset == key:
                 st.session_state.active_asset = None
@@ -283,10 +338,7 @@ async def main():
     
     prices = await get_prices()
 
-    # 🟢 关键：创建一个“空的”占位符作为 Header
     header_placeholder = st.empty()
-    
-    # 初次渲染 Header
     render_header(header_placeholder)
 
     for key in ["neo", "eth", "sol", "usdt"]:
