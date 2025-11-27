@@ -1,4 +1,26 @@
-# neo_nexus/graph_engine.py
+async def synthesize_report(state: NeoState) -> Dict[str, Any]:
+    """
+    Generate a concise advisory report by synthesizing wallet balance,
+    governance status, market sentiment, and an optional optimization strategy.
+
+    Args:
+        state (NeoState): Graph state carrying inputs collected by prior nodes,
+            including:
+            - `user_query`: Original user input string
+            - `wallet_address`: Target NEO wallet address
+            - `balance_data`: Asset balances dict (expects key "NEO")
+            - `governance_data`: Voting data (e.g., `is_voting: bool`)
+            - `market_data`: Market news and sentiment snapshot
+            - `final_report`: Previously produced summary, if present
+            - `optimization_data`: Strategy details, may be absent
+
+    Returns:
+        Dict[str, Any]:
+            - `final_report`: One-sentence AI advice reflecting current status
+            - `optimization_data`: Dict with strategy fields or `None` if not applicable
+            - `market_data`: Echo of the input market snapshot for convenience
+    """
+    ...# neo_nexus/graph_engine.py
 
 import asyncio
 import os
@@ -164,6 +186,28 @@ async def fetch_market_node(state: NeoState) -> Dict[str, Any]:
 
 # === 🔴 修复核心：Synthesize Report (AI Insight) ===
 async def synthesize_report(state: NeoState) -> Dict[str, Any]:
+    """
+    Generate a concise advisory report by synthesizing wallet balance,
+    governance status, market sentiment, and an optional optimization strategy.
+
+    Args:
+        state (NeoState): Graph state carrying inputs collected by prior nodes,
+            including:
+            - `user_query`: Original user input string
+            - `wallet_address`: Target NEO wallet address
+            - `balance_data`: Asset balances dict (expects key "NEO")
+            - `governance_data`: Voting data (e.g., `is_voting: bool`)
+            - `market_data`: Market news and sentiment snapshot
+            - `final_report`: Previously produced summary, if present
+            - `optimization_data`: Strategy details, may be absent
+
+    Returns:
+        Dict[str, Any]:
+            - `final_report`: One-sentence AI advice reflecting current status
+            - `optimization_data`: Dict with strategy fields or `None` if not applicable
+            - `market_data`: Echo of the input market snapshot for convenience
+    """
+    
     print("  🧠 [Synthesizer] Invoking LLM to generate insights...")
     
     bal = state.get("balance_data", {})

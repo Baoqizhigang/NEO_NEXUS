@@ -10,6 +10,8 @@ import numpy as np
 import aiohttp
 import plotly.graph_objects as go
 from dotenv import load_dotenv
+# 引入 Trae 编写的辅助模块
+from utils import show_project_info
 
 # 导入 Graph 引擎
 from graph_engine import build_nexus_graph, calculate_optimization_strategy
@@ -331,13 +333,17 @@ async def render_asset_card(key, asset, price_info, header_placeholder):
 # =========================== 🚀 主程序 ===========================
 
 async def main():
+    
     if "active_asset" not in st.session_state: st.session_state.active_asset = None
     if "run_audit" not in st.session_state: st.session_state.run_audit = False
     if "total_recovered" not in st.session_state: st.session_state.total_recovered = 0.0
     if "neo_result" not in st.session_state: st.session_state.neo_result = None
     
+    # === 🆕 在侧边栏显示项目信息 (Trae Generated) ===
+    show_project_info()  # <--- 加在这里！
     prices = await get_prices()
 
+    # 🟢 1. 创建顶部容器
     header_placeholder = st.empty()
     render_header(header_placeholder)
 
